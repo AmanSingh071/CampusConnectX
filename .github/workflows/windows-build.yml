@@ -1,0 +1,54 @@
+name: Windows x64 build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Show SDK
+        run: dotnet --info
+
+      - name: Validate project XML
+        shell: pwsh
+        run: |
+          [xml](Get-Content src/CampusConnectX/CampusConnectX.csproj -Raw) | Out-Null
+          [xml](Get-Content src/CampusConnectX/App.xaml -Raw) | Out-Null
+          [xml](Get-Content src/CampusConnectX/MainWindow.xaml -Raw) | Out-Null
+          [xml](Get-Content src/CampusConnectX/app.manifest -Raw) | Out-Null
+
+      - name: Publish self-contained Windows x64 app
+        run: dotnet publish src/CampusConnectX/CampusConnectX.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o dist/win-x64
+
+      - name: Verify executable exists
+        shell: pwsh
+        run: |
+          $exe = "dist/win-x64/CampusConnectX.exe"
+          if (!(Test-Path $exe)) { throw "Expected executable was not produced: $exe" }
+          $file = Get-Item $exe
+          if ($file.Length -lt 100000) { throw "Executable is unexpectedly small ($($file.Length) bytes)." }
+          Write-Host "Built $($file.FullName) ($($file.Length) bytes)"
+
+      - name: Upload Windows x64 executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: CampusConnectX-win-x64
+          path: dist/win-x64/CampusConnectX.exe
+          if-no-files-found: error
+          retention-days: 30
