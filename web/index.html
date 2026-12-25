@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CampusConnect X — Web Connectivity Lab</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#131c31;--line:#263653;--muted:#9aabc6;--text:#eef4ff;--blue:#78aaff;--green:#54d6a0;--red:#ff7888;--amber:#f4c66b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 15% 0,#182a4b 0,transparent 38%),var(--bg);color:var(--text);font:15px/1.5 system-ui,Segoe UI,sans-serif}
+main{max-width:1050px;margin:auto;padding:36px 22px 70px}.eyebrow{color:var(--blue);font-weight:700;letter-spacing:.14em;text-transform:uppercase;font-size:12px}
+h1{font-size:clamp(30px,5vw,48px);line-height:1.05;margin:12px 0}p{color:var(--muted)}.sub{max-width:720px;font-size:17px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin:26px 0}
+.card{background:linear-gradient(145deg,#17233b,#111a2c);border:1px solid var(--line);border-radius:18px;padding:20px}
+.card h2{margin:0 0 5px;font-size:21px}.status{display:flex;align-items:center;gap:9px;margin:16px 0;font-weight:700}
+.dot{width:10px;height:10px;border-radius:50%;background:#71819b}.pass{color:var(--green)}.pass .dot{background:var(--green)}.fail{color:var(--red)}.fail .dot{background:var(--red)}.warn{color:var(--amber)}.warn .dot{background:var(--amber)}
+button,a.btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid #38527b;border-radius:11px;background:#244475;color:white;padding:11px 16px;font-weight:700;text-decoration:none;cursor:pointer}
+button.secondary,a.secondary{background:#17243b}.actions{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
+.row{padding:12px 0;border-top:1px solid var(--line)}.row:first-child{border-top:0}.row strong{display:block}.row small{color:var(--muted);overflow-wrap:anywhere}
+.note{border-left:3px solid var(--amber);padding:12px 15px;background:#201f1b;border-radius:8px;color:#e9d8ad}
+#log{max-height:270px;overflow:auto;font:13px/1.7 ui-monospace,monospace;color:#b8c9e2;white-space:pre-wrap}
+footer{margin-top:30px;color:var(--muted);font-size:13px}a{color:#9dc0ff}
+</style></head>
+<body><main>
+<div class="eyebrow">CampusConnect X · Browser edition</div>
+<h1>Steam & Epic<br>Connectivity Lab</h1>
+<p class="sub">Run checks directly from this browser on the current Wi-Fi. This page does not relay, proxy, or rewrite Steam/Epic traffic. It helps isolate whether the current browser can reach their public websites.</p>
+<div class="actions"><button id="run">Run all browser checks</button><button class="secondary" id="repeat">Start 5-round hill-climb</button><button class="secondary" id="stop" disabled>Stop loop</button></div>
+<div class="grid">
+<section class="card"><h2>Steam</h2><p>Public website reachability</p><div id="steamStatus" class="status"><i class="dot"></i><span>Not tested</span></div><div id="steamRows"></div><div class="actions"><a class="btn secondary" href="https://store.steampowered.com/" target="_blank" rel="noopener">Open Steam website ↗</a></div></section>
+<section class="card"><h2>Epic Games</h2><p>Public website reachability</p><div id="epicStatus" class="status"><i class="dot"></i><span>Not tested</span></div><div id="epicRows"></div><div class="actions"><a class="btn secondary" href="https://www.epicgames.com/" target="_blank" rel="noopener">Open Epic website ↗</a></div></section>
+</div>
+<section class="card"><h2>Test log</h2><p>Each round runs from this browser, not from our hosting server.</p><div id="log">Ready. Press “Run all browser checks”.</div></section>
+<div class="note" style="margin-top:18px"><strong>How to read this:</strong> A completed opaque browser request means the browser's network request completed, but browser security hides the HTTP status/body. A failed request may mean filtering, DNS/TLS failure, timeout, or another network error. It is not proof of the exact cause. Click the official site buttons to verify actual page rendering.</div>
+<footer>Privacy: tests run in your browser; this page does not collect or upload your browsing history. No login, passwords, cookies, or account data are requested. <br>Browser security note: cross-origin rules prevent this page from reading another site's full response unless that site explicitly permits it.</footer>
+</main>
+<script>
+const targets=[
+ {group:'steam',name:'Steam Store',url:'https://store.steampowered.com/'},
+ {group:'steam',name:'Steam Community',url:'https://steamcommunity.com/'},
+ {group:'steam',name:'Steam Support',url:'https://help.steampowered.com/'},
+ {group:'epic',name:'Epic Games',url:'https://www.epicgames.com/'},
+ {group:'epic',name:'Epic Account',url:'https://www.epicgames.com/id/login'},
+ {group:'epic',name:'Epic Support',url:'https://www.epicgames.com/help/'}
+];
+let stopped=false, busy=false, round=0;
+const $=id=>document.getElementById(id);
+function log(s){$('log').textContent+='\n'+new Date().toLocaleTimeString()+'  '+s;$('log').scrollTop=$('log').scrollHeight}
+function setStatus(group,cls,label){const el=$(group+'Status');el.className='status '+cls;el.innerHTML='<i class="dot"></i><span>'+label+'</span>'}
+function addRow(t,cls,msg,ms){const el=$(t.group+'Rows');const div=document.createElement('div');div.className='row';const b=document.createElement('strong');b.textContent=t.name+' — '+msg;const sm=document.createElement('small');sm.textContent=t.url+(ms?' · '+ms+' ms':'');div.append(b,sm);el.prepend(div)}
+async function probe(t){
+ const started=performance.now(), controller=new AbortController(), timer=setTimeout(()=>controller.abort(),12000);
+ try{const res=await fetch(t.url,{method:'GET',mode:'no-cors',cache:'no-store',redirect:'follow',signal:controller.signal});const ms=Math.round(performance.now()-started);return {ok:true,ms,label:res.type==='opaque'?'Request completed (HTTP hidden)':'Response received'};}
+ catch(e){return {ok:false,ms:Math.round(performance.now()-started),label:e.name==='AbortError'?'Timed out':'Browser network error'};}
+ finally{clearTimeout(timer)}
+}
+async function runRound(){
+ round++;log('ROUND '+round+' — starting browser-origin checks');$('steamRows').replaceChildren();$('epicRows').replaceChildren();
+ const results={steam:[],epic:[]};
+ for(const t of targets){if(stopped)break;const r=await probe(t);results[t.group].push(r);addRow(t,r.ok?'pass':'fail',r.label,r.ms);log(t.name+': '+r.label+' ('+r.ms+' ms)');}
+ for(const g of ['steam','epic']){const ok=results[g].filter(x=>x.ok).length,total=results[g].length;setStatus(g,ok===total?'pass':ok===0?'fail':'warn',ok+'/'+total+' requests completed');}
+ log('ROUND '+round+' finished. Open the official pages to verify visible rendering.');
+ return results;
+}
+async function run(){if(busy)return;busy=true;stopped=false;$('run').disabled=$('repeat').disabled=true;try{await runRound()}finally{busy=false;$('run').disabled=$('repeat').disabled=false}}
+$('run').onclick=run;
+$('repeat').onclick=async()=>{if(busy)return;busy=true;stopped=false;$('run').disabled=$('repeat').disabled=true;$('stop').disabled=false;try{for(let i=0;i<5&&!stopped;i++){await runRound();if(!stopped&&i<4)await new Promise(r=>setTimeout(r,2500));}}finally{busy=false;$('run').disabled=$('repeat').disabled=false;$('stop').disabled=true;log(stopped?'Loop stopped by user.':'Five rounds completed. No network settings were changed.')}};
+$('stop').onclick=()=>{stopped=true;$('stop').disabled=true;log('Stop requested. Current request will finish or time out.')};
+</script></body></html>
