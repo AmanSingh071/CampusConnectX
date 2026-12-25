@@ -18,7 +18,13 @@ button.secondary,a.secondary{background:#17243b}.actions{display:flex;flex-wrap:
 .note{border-left:3px solid var(--amber);padding:12px 15px;background:#201f1b;border-radius:8px;color:#e9d8ad}
 #log{max-height:270px;overflow:auto;font:13px/1.7 ui-monospace,monospace;color:#b8c9e2;white-space:pre-wrap}
 footer{margin-top:30px;color:var(--muted);font-size:13px}a{color:#9dc0ff}
-</style></head>
+
+.warp-card{border-color:#3b6397;background:linear-gradient(145deg,#142b49,#111a2c)}
+.warp-pill{display:inline-flex;padding:4px 9px;border:1px solid #3b6397;border-radius:999px;color:#a9cbff;font-size:12px;font-weight:700}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:16px 0}
+.step{padding:13px;border:1px solid var(--line);border-radius:12px;background:#101a2c}
+.step b{display:block;margin-bottom:4px}.step span{font-size:13px;color:var(--muted)}
+\n</style></head>
 <body><main>
 <div class="eyebrow">CampusConnect X · Browser edition</div>
 <h1>Steam & Epic<br>Connectivity Lab</h1>
@@ -28,7 +34,26 @@ footer{margin-top:30px;color:var(--muted);font-size:13px}a{color:#9dc0ff}
 <section class="card"><h2>Steam</h2><p>Public website reachability</p><div id="steamStatus" class="status"><i class="dot"></i><span>Not tested</span></div><div id="steamRows"></div><div class="actions"><a class="btn secondary" href="https://store.steampowered.com/" target="_blank" rel="noopener">Open Steam website ↗</a></div></section>
 <section class="card"><h2>Epic Games</h2><p>Public website reachability</p><div id="epicStatus" class="status"><i class="dot"></i><span>Not tested</span></div><div id="epicRows"></div><div class="actions"><a class="btn secondary" href="https://www.epicgames.com/" target="_blank" rel="noopener">Open Epic website ↗</a></div></section>
 </div>
-<section class="card"><h2>Test log</h2><p>Each round runs from this browser, not from our hosting server.</p><div id="log">Ready. Press “Run all browser checks”.</div></section>
+
+<section class="card warp-card" style="margin:18px 0">
+ <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><h2 style="margin:0">WarpGo · Full-device tunnel</h2><span class="warp-pill">Free · Windows 10/11</span></div>
+ <p>Connect your whole Windows laptop through Cloudflare WARP using the separate WarpGo desktop app. This is not a browser VPN: install and connect it first, then return here to test Steam and Epic again.</p>
+ <div class="actions">
+  <a class="btn" href="https://github.com/iknalos/WarpGo-Windows/releases/download/v1.0.1/WarpGo-Setup.exe" target="_blank" rel="noopener">Download WarpGo installer ↗</a>
+  <a class="btn secondary" href="https://github.com/iknalos/WarpGo-Windows/releases/download/v1.0.1/WarpGo-Portable.exe" target="_blank" rel="noopener">Portable version ↗</a>
+  <a class="btn secondary" href="https://github.com/iknalos/WarpGo-Windows/releases/tag/v1.0.1" target="_blank" rel="noopener">Release + SHA-256 ↗</a>
+ </div>
+ <div class="steps">
+  <div class="step"><b>1 · Download</b><span>Get the installer from the project's GitHub release page.</span></div>
+  <div class="step"><b>2 · Install</b><span>Run it. Windows asks for administrator permission to create the VPN adapter.</span></div>
+  <div class="step"><b>3 · Test options</b><span>In WarpGo, choose “Test every option” to see which tunnel method passes real traffic.</span></div>
+  <div class="step"><b>4 · Connect Auto</b><span>Connect using Auto. Wait until WarpGo confirms real traffic and shows Connected.</span></div>
+ </div>
+ <div class="note"><strong>Security note:</strong> WarpGo is an unofficial, third-party Cloudflare WARP client, not made by Cloudflare. Its Windows release is currently unsigned, so Windows SmartScreen may warn. Only install if you trust the project; verify the installer SHA-256 against the release's SHA256SUMS.txt. It needs administrator rights. Follow your campus network's acceptable-use rules.</div>
+ <div class="actions"><button id="afterWarp" class="secondary" type="button">I'm connected — rerun Steam & Epic checks</button></div>
+ <p id="warpHint" style="margin-bottom:0">This page cannot install, start, or control a Windows VPN app. The button above only reruns the browser checks after you connect manually.</p>
+</section>
+\n<section class="card"><h2>Test log</h2><p>Each round runs from this browser, not from our hosting server.</p><div id="log">Ready. Press “Run all browser checks”.</div></section>
 <div class="note" style="margin-top:18px"><strong>How to read this:</strong> Each host is tested with a page request; if that fails, the browser independently checks its favicon. A successful icon check means the host is reachable even if its page request was blocked. Browser security hides HTTP details, so a failed pair still cannot identify whether DNS, TLS, firewall, or filtering caused it. Click the official site buttons to verify actual page rendering.</div>
 <footer>Privacy: tests run in your browser; this page does not collect or upload your browsing history. No login, passwords, cookies, or account data are requested. <br>Browser security note: cross-origin rules prevent this page from reading another site's full response unless that site explicitly permits it.</footer>
 </main>
@@ -79,7 +104,7 @@ async function runRound(){
  return results;
 }
 async function run(){if(busy)return;busy=true;stopped=false;$('run').disabled=$('repeat').disabled=true;try{await runRound()}finally{busy=false;$('run').disabled=$('repeat').disabled=false}}
-$('run').onclick=run;
+$('run').onclick=run;\n$('afterWarp').onclick=()=>{ $('warpHint').textContent='Running browser-origin checks with WarpGo expected to be connected. These checks do not independently verify the VPN adapter; confirm Connected inside WarpGo too.'; run(); };
 $('repeat').onclick=async()=>{if(busy)return;busy=true;stopped=false;$('run').disabled=$('repeat').disabled=true;$('stop').disabled=false;try{for(let i=0;i<5&&!stopped;i++){await runRound();if(!stopped&&i<4)await new Promise(r=>setTimeout(r,2500));}}finally{busy=false;$('run').disabled=$('repeat').disabled=false;$('stop').disabled=true;log(stopped?'Loop stopped by user.':'Five rounds completed. No network settings were changed.')}};
 $('stop').onclick=()=>{stopped=true;$('stop').disabled=true;log('Stop requested. Current request will finish or time out.')};
 </script></body></html>
