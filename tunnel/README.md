@@ -38,7 +38,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 - Never commit the client profile, private keys, QR codes, or server credentials.
 - The client profile contains a private key; transfer securely and delete temporary copies.
 - The installer refuses to overwrite an existing `wg0.conf`; use a fresh gateway.
-- Full-tunnel mode routes IPv4 and IPv6 through the gateway. Disconnect to restore normal routing.
+- Full-tunnel mode routes IPv4 through the gateway. IPv6 is intentionally not redirected until the gateway has working IPv6 forwarding/routing, avoiding an IPv6 black hole. Disconnect to restore normal routing.
 - Use only on networks and gateways where you have authorization.
 
 ## Troubleshooting
