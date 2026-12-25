@@ -29,7 +29,7 @@ footer{margin-top:30px;color:var(--muted);font-size:13px}a{color:#9dc0ff}
 <section class="card"><h2>Epic Games</h2><p>Public website reachability</p><div id="epicStatus" class="status"><i class="dot"></i><span>Not tested</span></div><div id="epicRows"></div><div class="actions"><a class="btn secondary" href="https://www.epicgames.com/" target="_blank" rel="noopener">Open Epic website ↗</a></div></section>
 </div>
 <section class="card"><h2>Test log</h2><p>Each round runs from this browser, not from our hosting server.</p><div id="log">Ready. Press “Run all browser checks”.</div></section>
-<div class="note" style="margin-top:18px"><strong>How to read this:</strong> A completed opaque browser request means the browser's network request completed, but browser security hides the HTTP status/body. A failed request may mean filtering, DNS/TLS failure, timeout, or another network error. It is not proof of the exact cause. Click the official site buttons to verify actual page rendering.</div>
+<div class="note" style="margin-top:18px"><strong>How to read this:</strong> Each host is tested with a page request; if that fails, the browser independently checks its favicon. A successful icon check means the host is reachable even if its page request was blocked. Browser security hides HTTP details, so a failed pair still cannot identify whether DNS, TLS, firewall, or filtering caused it. Click the official site buttons to verify actual page rendering.</div>
 <footer>Privacy: tests run in your browser; this page does not collect or upload your browsing history. No login, passwords, cookies, or account data are requested. <br>Browser security note: cross-origin rules prevent this page from reading another site's full response unless that site explicitly permits it.</footer>
 </main>
 <script>
@@ -47,16 +47,34 @@ function log(s){$('log').textContent+='\n'+new Date().toLocaleTimeString()+'  '+
 function setStatus(group,cls,label){const el=$(group+'Status');el.className='status '+cls;el.innerHTML='<i class="dot"></i><span>'+label+'</span>'}
 function addRow(t,cls,msg,ms){const el=$(t.group+'Rows');const div=document.createElement('div');div.className='row';const b=document.createElement('strong');b.textContent=t.name+' — '+msg;const sm=document.createElement('small');sm.textContent=t.url+(ms?' · '+ms+' ms':'');div.append(b,sm);el.prepend(div)}
 async function probe(t){
- const started=performance.now(), controller=new AbortController(), timer=setTimeout(()=>controller.abort(),12000);
- try{const res=await fetch(t.url,{method:'GET',mode:'no-cors',cache:'no-store',redirect:'follow',signal:controller.signal});const ms=Math.round(performance.now()-started);return {ok:true,ms,label:res.type==='opaque'?'Request completed (HTTP hidden)':'Response received'};}
- catch(e){return {ok:false,ms:Math.round(performance.now()-started),label:e.name==='AbortError'?'Timed out':'Browser network error'};}
- finally{clearTimeout(timer)}
+ const started=performance.now();
+ // Browser fetch first; no-cors gives an opaque response by design.
+ try{
+   const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),9000);
+   try{
+     const res=await fetch(t.url,{method:'GET',mode:'no-cors',cache:'no-store',redirect:'follow',signal:controller.signal});
+     return {ok:true,ms:Math.round(performance.now()-started),label:res.type==='opaque'?'Page request reached host (HTTP hidden)':'Page response received'};
+   } finally { clearTimeout(timer); }
+ } catch(e) {
+   // Independent favicon request: a page-fetch failure alone is not enough
+   // to label the whole host unreachable.
+   const iconUrl=new URL('/favicon.ico',t.url).href;
+   const imageResult=await new Promise(resolve=>{
+     const img=new Image(), timer=setTimeout(()=>{img.src='';resolve(false)},7000);
+     img.onload=()=>{clearTimeout(timer);resolve(true)};
+     img.onerror=()=>{clearTimeout(timer);resolve(false)};
+     img.src=iconUrl+'?ccx='+Date.now();
+   });
+   const ms=Math.round(performance.now()-started);
+   if(imageResult) return {ok:true,ms,label:'Site icon reachable; page request blocked'};
+   return {ok:false,ms,label:e.name==='AbortError'?'Page timed out; icon check failed':'Page and icon requests failed'};
+ }
 }
 async function runRound(){
  round++;log('ROUND '+round+' — starting browser-origin checks');$('steamRows').replaceChildren();$('epicRows').replaceChildren();
  const results={steam:[],epic:[]};
  for(const t of targets){if(stopped)break;const r=await probe(t);results[t.group].push(r);addRow(t,r.ok?'pass':'fail',r.label,r.ms);log(t.name+': '+r.label+' ('+r.ms+' ms)');}
- for(const g of ['steam','epic']){const ok=results[g].filter(x=>x.ok).length,total=results[g].length;setStatus(g,ok===total?'pass':ok===0?'fail':'warn',ok+'/'+total+' requests completed');}
+ for(const g of ['steam','epic']){const ok=results[g].filter(x=>x.ok).length,total=results[g].length;setStatus(g,ok===total?'pass':ok===0?'fail':'warn',ok+'/'+total+' hosts reachable from this browser');}
  log('ROUND '+round+' finished. Open the official pages to verify visible rendering.');
  return results;
 }
