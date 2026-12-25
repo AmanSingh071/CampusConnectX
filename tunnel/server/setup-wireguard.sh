@@ -44,7 +44,7 @@ DNS = 1.1.1.1, 1.0.0.1
 [Peer]
 PublicKey = ${SERVER_PUBLIC}
 Endpoint = ${ENDPOINT}:${PORT}
-AllowedIPs = 0.0.0.0/0, ::/0
+AllowedIPs = 0.0.0.0/0
 PersistentKeepalive = 25
 EOF
 chmod 600 /root/campusconnectx-client.conf
