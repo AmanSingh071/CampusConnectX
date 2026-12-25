@@ -1,0 +1,29 @@
+name: Tunnel package checks
+on:
+  push:
+    paths:
+      - "tunnel/**"
+      - ".github/workflows/tunnel-checks.yml"
+  pull_request:
+    paths:
+      - "tunnel/**"
+      - ".github/workflows/tunnel-checks.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  static-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check shell syntax
+        run: bash -n tunnel/server/setup-wireguard.sh
+      - name: Check required files and secret hygiene
+        shell: bash
+        run: |
+          test -s tunnel/server/setup-wireguard.sh
+          test -s tunnel/client/install-wireguard.ps1
+          test -s tunnel/client/diagnose.ps1
+          test -s tunnel/README.md
+          ! find tunnel -type f -name '*.conf' | grep .
+          ! grep -R -E 'PrivateKey[[:space:]]*=[[:space:]]*[A-Za-z0-9+/]{40,}' tunnel
